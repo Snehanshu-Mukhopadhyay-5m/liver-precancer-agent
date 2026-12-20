@@ -1,0 +1,5 @@
+[theme]
+metricValueFontSize = "1.45rem"
+
+[server]
+maxUploadSize = 500

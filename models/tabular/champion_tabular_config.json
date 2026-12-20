@@ -1,0 +1,62 @@
+{
+  "trained_at": "2026-12-19 16:01:42",
+  "champion_model": "catboost",
+  "models_benchmarked": [
+    "lightgbm",
+    "xgboost",
+    "catboost"
+  ],
+  "feature_columns": [
+    "Age_Years",
+    "Sex",
+    "Ascites",
+    "Hepatomegaly",
+    "Spiders",
+    "Edema",
+    "Bilirubin",
+    "Cholesterol",
+    "Albumin",
+    "Copper",
+    "Alk_Phos",
+    "SGOT",
+    "Triglycerides",
+    "Platelets",
+    "Prothrombin",
+    "albi_score",
+    "apri_score",
+    "bilirubin_albumin_ratio",
+    "symptom_sign_count"
+  ],
+  "train_patients": 329,
+  "test_patients": 83,
+  "cv_folds": 5,
+  "cv_metrics": {
+    "model": "catboost",
+    "cv_roc_auc": 0.7106,
+    "cv_pr_auc": 0.853,
+    "cv_brier": 0.1777,
+    "cv_recall": 0.9582,
+    "cv_precision": 0.7484,
+    "cv_f1": 0.8404
+  },
+  "locked_test_metrics": {
+    "roc_auc": 0.6674,
+    "pr_auc": 0.8153,
+    "brier": 0.1861,
+    "recall": 0.9667,
+    "precision": 0.7532,
+    "f1": 0.8467
+  },
+  "top_5_shap_features": {
+    "Hepatomegaly": 0.3249,
+    "Triglycerides": 0.2502,
+    "apri_score": 0.2409,
+    "bilirubin_albumin_ratio": 0.1688,
+    "Age_Years": 0.1544
+  },
+  "artifacts": {
+    "champion_model": "models\\tabular\\champion_tabular.joblib",
+    "experiments_csv": "models\\tabular\\tabular_experiments.csv",
+    "shap_plot": "models\\tabular\\shap_feature_importance.png"
+  }
+}
