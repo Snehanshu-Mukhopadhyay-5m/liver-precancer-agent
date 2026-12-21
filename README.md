@@ -139,3 +139,9 @@ python src/vision_model/evaluate.py
 python src/tabular_model/prepare_cirrhosis.py
 python src/tabular_model/train.py
 ```
+
+## System Architecture
+
+![Liver Pre-Cancer Multimodal Triage Architecture](docs/assets/pipeline_architecture.svg)
+
+*End-to-end multimodal pipeline: parallel 2.5D CT segmentation and Platt-calibrated hepatology risk scoring converge in LangGraph under conservative `max(Imaging_Tier, Clinical_Tier)` escalation, grounded via ChromaDB RAG and delivered through Streamlit and automated `fpdf2` clinical PDF reports.*
