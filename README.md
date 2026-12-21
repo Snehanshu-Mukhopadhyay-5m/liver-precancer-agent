@@ -1,5 +1,9 @@
 # Liver Pre-Cancer Multimodal Triage Agent
 
+[![Live Clinical Demo](https://static.streamlit.io/badges/streamlit_badge_black_white.svg)](https://liver-precancer-agent.streamlit.app/)
+
+**Live Application:** [liver-precancer-agent.streamlit.app](https://liver-precancer-agent.streamlit.app/)
+
 An end-to-end clinical decision-support prototype for liver lesion and cirrhosis precancer triage, orchestrated with **LangGraph** and served via **Streamlit**. The system combines **2.5D CT liver/lesion segmentation**, **Platt-calibrated cirrhosis risk modeling with TreeSHAP explainability**, and **ChromaDB clinical guideline RAG** under a conservative max-tier safety fusion policy.
 
 > **Clinical Disclaimer:** Decision-support research prototype only—not a standalone medical diagnosis. All outputs require verification by qualified radiology and hepatology specialists.
