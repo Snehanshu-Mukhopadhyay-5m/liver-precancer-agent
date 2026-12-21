@@ -11,6 +11,10 @@ import matplotlib.pyplot as plt
 import numpy as np
 import segmentation_models_pytorch as smp
 import torch
+try:
+    from src.vision_model.weights import ensure_champion_weights
+except ImportError:
+    from weights import ensure_champion_weights
 
 
 def load_nifti_volume(nifti_path: str | Path, orientation: str = "canonical") -> np.ndarray:
@@ -276,6 +280,7 @@ class LiverVisionTool:
         min_tumor_pixels: int = 15,
         liver_dilation_px: int = 2,
     ):
+        weights_path = ensure_champion_weights(weights_path)
         self.weights_path = Path(weights_path)
         self.config_path = Path(config_path)
         if not self.weights_path.exists():

@@ -20,6 +20,7 @@ if str(PROJECT_ROOT / "src" / "agent") not in sys.path:
 
 from src.agent.graph import build_agent_graph
 from src.agent.pdf_report import build_triage_pdf_bytes
+from src.vision_model.weights import ensure_champion_weights
 
 TEST_IMAGES_DIR = PROJECT_ROOT / "data" / "processed" / "test" / "images"
 TEST_MASKS_DIR = PROJECT_ROOT / "data" / "processed" / "test" / "masks"
@@ -381,6 +382,7 @@ def parse_uploaded_lab_file(uploaded_file) -> tuple[dict[str, float] | None, str
 
 @st.cache_resource
 def load_graph():
+    ensure_champion_weights(PROJECT_ROOT / "models" / "champion_unet.pth")
     return build_agent_graph()
 
 
