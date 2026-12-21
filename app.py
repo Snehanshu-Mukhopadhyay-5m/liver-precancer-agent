@@ -1,5 +1,7 @@
+import html
 import json
 import math
+import os
 import sys
 from pathlib import Path
 from typing import Any
@@ -23,12 +25,13 @@ TEST_MASKS_DIR = PROJECT_ROOT / "data" / "processed" / "test" / "masks"
 UPLOAD_DIR = PROJECT_ROOT / "outputs" / "tmp_uploads"
 
 ALLOWED_EXTENSIONS = (".png", ".jpg", ".jpeg", ".nii", ".nii.gz")
+SANDBOX_ENABLED = os.getenv("SHOW_SANDBOX", "0").strip().lower() in ("1", "true", "yes")
 
-TIER_COLORS = {
-    "HIGH": "#D93025",
-    "MODERATE": "#E37400",
-    "LOW": "#1E8E3E",
-    "INDETERMINATE": "#5F6368",
+TIER_STYLES = {
+    "HIGH": {"fg": "#B91C1C", "bg": "#FEF2F2", "border": "#DC2626", "label": "HIGH PRIORITY"},
+    "MODERATE": {"fg": "#B45309", "bg": "#FFFBEB", "border": "#D97706", "label": "MODERATE PRIORITY"},
+    "LOW": {"fg": "#15803D", "bg": "#F0FDF4", "border": "#16A34A", "label": "LOW PRIORITY"},
+    "INDETERMINATE": {"fg": "#475569", "bg": "#F8FAFC", "border": "#64748B", "label": "INDETERMINATE"},
 }
 
 REFERENCE_HEALTHY_LABS: dict[str, float] = {
@@ -82,6 +85,248 @@ SECONDARY_LAB_FIELDS = [
     ("Copper", "Urine Copper (ug/day)", 10.0, 600.0, 5.0),
     ("Alk_Phos", "Alkaline Phosphatase (U/L)", 30.0, 6000.0, 10.0),
 ]
+
+
+def inject_clinical_css():
+    st.markdown(
+        """
+        <style>
+        #MainMenu {visibility: hidden;}
+        footer {visibility: hidden;}
+        .block-container {
+            padding-top: 1.6rem;
+            padding-bottom: 2.5rem;
+            max-width: 1320px;
+        }
+        [data-testid="stSidebar"] {
+            background-color: #FFFFFF;
+            border-right: 1px solid #E2E8F0;
+        }
+        .clinical-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-end;
+            padding-bottom: 14px;
+            margin-bottom: 18px;
+            border-bottom: 1px solid #DCE3EC;
+            flex-wrap: wrap;
+            gap: 10px;
+        }
+        .clinical-kicker {
+            font-size: 11px;
+            font-weight: 700;
+            letter-spacing: 0.09em;
+            color: #0F4C81;
+            text-transform: uppercase;
+            margin-bottom: 4px;
+        }
+        .clinical-title {
+            font-size: 26px;
+            font-weight: 700;
+            color: #0F172A;
+            line-height: 1.15;
+            margin: 0;
+        }
+        .clinical-subtitle {
+            font-size: 13px;
+            color: #64748B;
+            margin-top: 4px;
+        }
+        .status-chip {
+            display: inline-block;
+            font-size: 11px;
+            font-weight: 600;
+            letter-spacing: 0.04em;
+            padding: 4px 11px;
+            border-radius: 999px;
+            border: 1px solid #CBD5E1;
+            background: #FFFFFF;
+            color: #334155;
+        }
+        .status-chip-sandbox {
+            border-color: #BAE6FD;
+            background: #E0F2FE;
+            color: #0369A1;
+        }
+        .section-head {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding-bottom: 10px;
+            margin-bottom: 12px;
+            border-bottom: 1px solid #EEF2F6;
+        }
+        .section-kicker {
+            font-size: 10px;
+            font-weight: 700;
+            letter-spacing: 0.08em;
+            color: #64748B;
+            text-transform: uppercase;
+        }
+        .section-title {
+            font-size: 16px;
+            font-weight: 700;
+            color: #0F172A;
+            margin-top: 2px;
+        }
+        .pill {
+            font-size: 11px;
+            font-weight: 700;
+            padding: 3px 9px;
+            border-radius: 999px;
+            letter-spacing: 0.04em;
+        }
+        .pill-active {
+            background: #E0F2FE;
+            color: #0369A1;
+            border: 1px solid #BAE6FD;
+        }
+        .pill-muted {
+            background: #F1F5F9;
+            color: #64748B;
+            border: 1px solid #E2E8F0;
+        }
+        .empty-state {
+            background: #F8FAFC;
+            border: 1px dashed #CBD5E1;
+            border-radius: 8px;
+            padding: 18px 16px;
+            color: #475569;
+            font-size: 13.5px;
+            line-height: 1.5;
+        }
+        .legend-item {
+            display: flex;
+            align-items: flex-start;
+            gap: 10px;
+            padding: 8px 10px;
+            border-radius: 8px;
+            background: #F8FAFC;
+            border: 1px solid #E2E8F0;
+            margin-bottom: 8px;
+        }
+        .legend-dot {
+            width: 9px;
+            height: 9px;
+            border-radius: 50%;
+            margin-top: 5px;
+            flex-shrink: 0;
+        }
+        .legend-title {
+            font-size: 12px;
+            font-weight: 700;
+            color: #0F172A;
+            line-height: 1.3;
+        }
+        .legend-desc {
+            font-size: 11.5px;
+            color: #475569;
+            line-height: 1.4;
+            margin-top: 2px;
+        }
+        .ref-table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 12px;
+            margin-top: 6px;
+        }
+        .ref-table tr {
+            border-bottom: 1px solid #EEF2F6;
+        }
+        .ref-table td {
+            padding: 6px 2px;
+            color: #334155;
+        }
+        .ref-table td:last-child {
+            text-align: right;
+            font-weight: 600;
+            color: #0F172A;
+            white-space: nowrap;
+        }
+        .triage-banner {
+            border-radius: 10px;
+            padding: 16px 20px;
+            margin-bottom: 18px;
+        }
+        .triage-meta {
+            font-size: 12px;
+            color: #475569;
+            margin-bottom: 6px;
+        }
+        .triage-row {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            flex-wrap: wrap;
+        }
+        .triage-heading {
+            font-size: 20px;
+            font-weight: 700;
+            color: #0F172A;
+        }
+        .triage-rationale {
+            font-size: 13.5px;
+            color: #334155;
+            margin-top: 8px;
+            line-height: 1.5;
+        }
+        .notice-bar {
+            background: #FFFFFF;
+            border: 1px solid #DCE3EC;
+            border-left: 4px solid #0F4C81;
+            border-radius: 8px;
+            padding: 12px 15px;
+            font-size: 13px;
+            color: #334155;
+            line-height: 1.5;
+            margin-bottom: 14px;
+        }
+        [data-testid="stMetric"] {
+            background: #F8FAFC;
+            border: 1px solid #E2E8F0;
+            border-radius: 8px;
+            padding: 10px 12px;
+        }
+        [data-testid="stMetricLabel"] {
+            font-size: 12px;
+            color: #64748B;
+        }
+        [data-testid="stMetricValue"] {
+            font-size: 21px;
+            font-weight: 700;
+            color: #0F172A;
+        }
+        .stTabs [data-baseweb="tab-list"] {
+            gap: 8px;
+            border-bottom: 1px solid #DCE3EC;
+        }
+        .stTabs [data-baseweb="tab"] {
+            font-size: 14px;
+            font-weight: 600;
+            padding: 10px 18px;
+            border-radius: 8px 8px 0 0;
+        }
+        </style>
+        """,
+        unsafe_allow_html=True,
+    )
+
+
+def render_section_header(kicker: str, title: str, active: bool):
+    pill_cls = "pill-active" if active else "pill-muted"
+    pill_txt = "ACTIVE" if active else "OMITTED"
+    st.markdown(
+        f"""
+        <div class="section-head">
+            <div>
+                <div class="section-kicker">{html.escape(kicker)}</div>
+                <div class="section-title">{html.escape(title)}</div>
+            </div>
+            <span class="pill {pill_cls}">{pill_txt}</span>
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
 
 
 def build_lab_record(values: dict[str, Any]) -> dict[str, float]:
@@ -200,15 +445,43 @@ def render_shap_chart(drivers: list[dict[str, Any]]):
     top = list(reversed(drivers[:6]))
     labels = [f"{d['feature']} ({d['value']})" for d in top]
     values = [float(d["shap_impact"]) for d in top]
-    colors = ["#D93025" if v > 0 else "#1A73E8" for v in values]
+    colors = ["#C62828" if v > 0 else "#0F4C81" for v in values]
 
-    fig, ax = plt.subplots(figsize=(6.5, 3.6))
-    ax.barh(labels, values, color=colors, height=0.6)
-    ax.axvline(0, color="#3C4043", linewidth=1)
-    ax.set_xlabel("TreeSHAP Impact on Stage 3-4 Log-Odds")
-    ax.set_title("Top Clinical Risk Drivers (Red = Increases Risk)")
+    fig, ax = plt.subplots(figsize=(6.4, 3.3), dpi=130)
+    fig.patch.set_facecolor("#FFFFFF")
+    ax.set_facecolor("#FFFFFF")
+
+    bars = ax.barh(labels, values, color=colors, height=0.56, edgecolor="none")
+    ax.axvline(0, color="#64748B", linewidth=1.0)
+    ax.xaxis.grid(True, linestyle="--", alpha=0.35, color="#CBD5E1")
+    ax.set_axisbelow(True)
+
+    max_abs = max((abs(v) for v in values), default=0.1)
+    pad = max_abs * 0.22
+    ax.set_xlim(-max_abs - pad, max_abs + pad)
+
+    for bar, val in zip(bars, values):
+        offset = max_abs * 0.03
+        x_pos = val + offset if val >= 0 else val - offset
+        ha = "left" if val >= 0 else "right"
+        ax.text(
+            x_pos,
+            bar.get_y() + bar.get_height() / 2.0,
+            f"{val:+.2f}",
+            va="center",
+            ha=ha,
+            fontsize=8.5,
+            color="#334155",
+            fontweight="semibold",
+        )
+
+    ax.set_xlabel("Attribution Impact on Stage 3\u20134 Log-Odds", fontsize=9, color="#475569")
+    ax.set_title("Per-Patient Risk Drivers (Red = Elevates Risk)", fontsize=10.5, fontweight="bold", color="#0F172A", pad=10)
+    ax.tick_params(axis="both", labelsize=8.8, colors="#334155")
     ax.spines["top"].set_visible(False)
     ax.spines["right"].set_visible(False)
+    ax.spines["left"].set_color("#CBD5E1")
+    ax.spines["bottom"].set_color("#CBD5E1")
     fig.tight_layout()
     st.pyplot(fig)
     plt.close(fig)
@@ -222,261 +495,288 @@ def render_triage_results(
     tab_key: str,
 ):
     priority = result.get("overall_triage_priority", "INDETERMINATE")
-    rationale = result.get("triage_rationale", "")
-    badge_color = TIER_COLORS.get(priority, "#5F6368")
+    rationale = html.escape(str(result.get("triage_rationale", "")))
+    style = TIER_STYLES.get(priority, TIER_STYLES["INDETERMINATE"])
 
     st.markdown(
         f"""
-        <div style="padding:14px 18px;border-radius:8px;background:{badge_color}18;border-left:6px solid {badge_color};margin-bottom:16px;">
-            <div style="font-size:13px;color:#5F6368;">{context_line}</div>
-            <div style="font-size:22px;font-weight:700;color:{badge_color};">{banner_title}: {priority}</div>
-            <div style="font-size:14px;margin-top:4px;">{rationale}</div>
+        <div class="triage-banner" style="background:{style['bg']};border:1px solid {style['border']}33;border-left:5px solid {style['border']};">
+            <div class="triage-meta">{context_line}</div>
+            <div class="triage-row">
+                <span class="triage-heading">{html.escape(banner_title)}</span>
+                <span class="pill" style="background:{style['border']};color:#FFFFFF;">{style['label']}</span>
+            </div>
+            <div class="triage-rationale">{rationale}</div>
         </div>
         """,
         unsafe_allow_html=True,
     )
 
-    col_vis, col_tab = st.columns(2, gap="large")
+    col_vis, col_tab = st.columns(2, gap="medium")
 
     vis = result.get("vision_result")
     with col_vis:
-        st.subheader("Tool 1 \u2014 CT Segmentation (2.5D U-Net)")
-        if vis:
-            m1, m2, m3 = st.columns([1.45, 0.85, 0.95])
-            m1.metric("Imaging Tier", str(vis.get("imaging_risk_tier")))
-            m2.metric("Lesions", int(vis.get("lesion_count", 0)))
-            m3.metric("Tumor/Liver", f"{vis.get('tumor_to_liver_ratio_pct', 0.0)}%")
+        with st.container(border=True):
+            render_section_header("Radiology", "CT Liver & Lesion Segmentation", bool(vis))
+            if vis:
+                m1, m2, m3 = st.columns([1.3, 0.85, 1.0])
+                m1.metric("Imaging Tier", str(vis.get("imaging_risk_tier")))
+                m2.metric("Lesions", int(vis.get("lesion_count", 0)))
+                m3.metric("Tumor / Liver", f"{vis.get('tumor_to_liver_ratio_pct', 0.0)}%")
 
-            overlay_file = resolve_path(vis.get("overlay_path"))
-            if overlay_file:
-                st.image(
-                    str(overlay_file),
-                    caption=f"Segmentation Overlay \u2014 {Path(vis.get('input_path', '')).name}",
-                    width="stretch",
+                overlay_file = resolve_path(vis.get("overlay_path"))
+                if overlay_file:
+                    st.image(
+                        str(overlay_file),
+                        caption=f"Segmentation Overlay \u2014 {Path(vis.get('input_path', '')).name}",
+                        width="stretch",
+                    )
+                st.caption(
+                    f"Input Mode: `{vis.get('input_type', 'unknown')}` \u2014 {vis.get('clinical_summary', '')}"
                 )
-            st.caption(
-                f"Input Mode: `{vis.get('input_type', 'unknown')}` \u2014 {vis.get('clinical_summary', '')}"
-            )
-        else:
-            st.info(
-                "No CT scan attached for this run. Upload a CT slice or 3D NIfTI volume "
-                "to enable liver and lesion segmentation."
-            )
+            else:
+                st.markdown(
+                    """
+                    <div class="empty-state">
+                        <strong>CT imaging omitted for this assessment.</strong><br/>
+                        Enable Abdominal CT Imaging above and attach a windowed 2D slice or
+                        3D NIfTI volume to run liver and lesion segmentation.
+                    </div>
+                    """,
+                    unsafe_allow_html=True,
+                )
 
     tab = result.get("tabular_result")
     with col_tab:
-        st.subheader("Tool 2 \u2014 Cirrhosis Risk (CatBoost)")
-        if tab:
-            prob = float(tab.get("advanced_cirrhosis_probability", 0.0))
-            group_label = str(tab.get("predicted_stage_group", "N/A")).split(" (")[0]
-            t1, t2, t3 = st.columns([0.9, 1.0, 1.1])
-            t1.metric("Clinical Tier", str(tab.get("clinical_risk_tier")))
-            t2.metric("Stage 3\u20134 Prob", f"{prob:.1%}")
-            t3.metric("Predicted Group", group_label)
+        with st.container(border=True):
+            render_section_header("Hepatology", "Cirrhosis Risk Stratification", bool(tab))
+            if tab:
+                prob = float(tab.get("advanced_cirrhosis_probability", 0.0))
+                group_label = str(tab.get("predicted_stage_group", "N/A")).split(" (")[0]
+                t1, t2, t3 = st.columns([0.95, 1.0, 1.1])
+                t1.metric("Clinical Tier", str(tab.get("clinical_risk_tier")))
+                t2.metric("Stage 3\u20134 Prob", f"{prob:.1%}")
+                t3.metric("Predicted Group", group_label)
 
-            bio = tab.get("engineered_biomarkers") or {}
-            if bio:
-                b1, b2, b3 = st.columns(3)
-                b1.metric("ALBI Score", bio.get("albi_score", "N/A"))
-                b2.metric("APRI Score", bio.get("apri_score", "N/A"))
-                b3.metric("Bili / Alb Ratio", bio.get("bilirubin_albumin_ratio", "N/A"))
+                bio = tab.get("engineered_biomarkers") or {}
+                if bio:
+                    b1, b2, b3 = st.columns(3)
+                    b1.metric("ALBI Score", bio.get("albi_score", "N/A"))
+                    b2.metric("APRI Score", bio.get("apri_score", "N/A"))
+                    b3.metric("Bili / Alb Ratio", bio.get("bilirubin_albumin_ratio", "N/A"))
 
-            drivers = tab.get("top_shap_drivers") or []
-            if drivers:
-                render_shap_chart(drivers)
+                drivers = tab.get("top_shap_drivers") or []
+                if drivers:
+                    render_shap_chart(drivers)
 
-            st.caption(tab.get("clinical_summary", ""))
-        else:
-            st.info(
-                "No patient blood report attached. Enable **Attach Patient Blood Report** "
-                "above (manual entry or 1-row .json/.csv upload) to run cirrhosis risk "
-                "inference and conservative multimodal fusion."
-            )
+                st.caption(tab.get("clinical_summary", ""))
+            else:
+                st.markdown(
+                    """
+                    <div class="empty-state">
+                        <strong>No patient blood panel attached.</strong><br/>
+                        Enable <em>Attach Patient Blood Report</em> (manual entry or 1-row
+                        <code>.json</code>/<code>.csv</code> upload) to evaluate cirrhosis risk,
+                        biomarker indices, and multimodal escalation.
+                    </div>
+                    """,
+                    unsafe_allow_html=True,
+                )
 
-    st.divider()
-    st.subheader("Tool 3 \u2014 Retrieved Clinical Guidelines (ChromaDB)")
     hits = result.get("rag_guidelines") or []
-    for h in hits:
-        with st.expander(f"{h['title']} (`{h['id']}` | distance={h['distance']})", expanded=True):
-            st.write(h["excerpt"])
+    with st.container(border=True):
+        render_section_header("Evidence Synthesis", "Clinical Practice Guidelines", bool(hits))
+        if hits:
+            for idx, h in enumerate(hits):
+                with st.expander(
+                    f"{h['title']}   \u00b7   {h['id']}   (relevance distance: {h['distance']})",
+                    expanded=(idx == 0),
+                ):
+                    st.write(h["excerpt"])
+        else:
+            st.markdown(
+                '<div class="empty-state">No clinical guideline passages retrieved for this assessment.</div>',
+                unsafe_allow_html=True,
+            )
 
     errs = result.get("errors") or []
     if errs:
         st.warning("\n".join(errs))
 
     report_md = result.get("final_report", "")
-    with st.expander("Full Grounded Markdown Report", expanded=False):
-        st.markdown(report_md)
-
-    safe_stem = "".join(ch if ch.isalnum() or ch in ("-", "_") else "_" for ch in str(download_stem))
-    st.download_button(
-        label="Download Triage Report (.md)",
-        data=report_md,
-        file_name=f"{safe_stem}_triage.md",
-        mime="text/markdown",
-        key=f"dl_report_{tab_key}",
-    )
+    with st.container(border=True):
+        r_left, r_right = st.columns([3, 1], vertical_alignment="center")
+        with r_left:
+            st.markdown("**Structured Triage Summary Report**")
+            st.caption("Clinical synthesis combining active imaging, pathology, and guideline references.")
+        with r_right:
+            safe_stem = "".join(ch if ch.isalnum() or ch in ("-", "_") else "_" for ch in str(download_stem))
+            st.download_button(
+                label="Export Report (.md)",
+                data=report_md,
+                file_name=f"{safe_stem}_triage.md",
+                mime="text/markdown",
+                key=f"dl_report_{tab_key}",
+                width="stretch",
+            )
+        with st.expander("View Full Markdown Report", expanded=False):
+            st.markdown(report_md)
 
     st.caption(
-        "Decision-support prototype only; not a standalone medical diagnosis. "
-        "Confirm findings with hepatology and radiology specialists."
+        "Clinical Decision-Support Prototype \u2014 For research and triage support only. "
+        "Confirm all findings with board-certified radiology and hepatology specialists."
     )
 
 
 def render_live_triage_tab(sample_slices: list[Path]):
     st.markdown(
-        "Evaluate an uploaded CT scan on its own (**CT Imaging Only**), or attach the "
-        "patient's own blood work to run **Multimodal Fusion**. Blood labs are never "
-        "fabricated or auto-linked from unrelated datasets."
+        """
+        <div class="notice-bar">
+            <strong>Clinical Triage Workflow:</strong> Submit an abdominal CT study for imaging triage,
+            a patient blood panel for cirrhosis risk stratification, or both for multimodal escalation.
+            Unattached modalities are omitted rather than inferred from unrelated cohorts.
+        </div>
+        """,
+        unsafe_allow_html=True,
     )
 
-    col_left, col_right = st.columns(2, gap="large")
+    col_left, col_right = st.columns(2, gap="medium")
     slice_names = [p.name for p in sample_slices]
 
     ct_image_path: str | None = None
     nifti_orientation = "canonical"
 
     with col_left:
-        st.subheader("1. CT Imaging Input (Tool 1)")
-        include_ct = st.checkbox("Include CT Scan", value=True, key="live_include_ct")
-        if include_ct:
-            input_mode = st.radio(
-                "CT Source",
-                ["Upload Image / NIfTI", "Sample Test Slice", "Local File Path"],
-                horizontal=True,
-                key="live_ct_source",
-            )
-
-            if input_mode == "Upload Image / NIfTI":
-                uploaded = st.file_uploader(
-                    "Upload CT Slice (.png/.jpg) or 3D Volume (.nii/.nii.gz)",
-                    type=["png", "jpg", "jpeg", "nii", "gz"],
-                    key="live_ct_upload",
-                )
-                if uploaded is not None:
-                    safe_name = Path(uploaded.name).name
-                    if not safe_name.lower().endswith(ALLOWED_EXTENSIONS):
-                        st.error("Unsupported file format. Use .png, .jpg, .jpeg, .nii, or .nii.gz.")
-                    else:
-                        UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
-                        dest = UPLOAD_DIR / safe_name
-                        dest.write_bytes(uploaded.getvalue())
-                        ct_image_path = str(dest)
-                        st.caption(f"Ready: `{safe_name}`")
-
-            elif input_mode == "Sample Test Slice":
+        with st.container(border=True):
+            include_ct = st.checkbox("Include CT Imaging Study", value=True, key="live_include_ct")
+            render_section_header("Imaging Study", "Abdominal CT Scan", include_ct)
+            if include_ct:
+                imaging_sources = ["Upload Image / NIfTI", "Local File Path"]
                 if slice_names:
+                    imaging_sources.insert(1, "Sample Validation Slice")
+
+                input_mode = st.radio(
+                    "Imaging Source",
+                    imaging_sources,
+                    horizontal=True,
+                    key="live_ct_source",
+                )
+
+                if input_mode == "Upload Image / NIfTI":
+                    uploaded = st.file_uploader(
+                        "Upload CT Slice (.png / .jpg) or 3D Volume (.nii / .nii.gz)",
+                        type=["png", "jpg", "jpeg", "nii", "gz"],
+                        key="live_ct_upload",
+                    )
+                    if uploaded is not None:
+                        safe_name = Path(uploaded.name).name
+                        if not safe_name.lower().endswith(ALLOWED_EXTENSIONS):
+                            st.error("Unsupported file format. Use .png, .jpg, .jpeg, .nii, or .nii.gz.")
+                        else:
+                            UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
+                            dest = UPLOAD_DIR / safe_name
+                            dest.write_bytes(uploaded.getvalue())
+                            ct_image_path = str(dest)
+                            st.caption(f"Attached scan: `{safe_name}`")
+
+                elif input_mode == "Sample Validation Slice":
                     default_idx = (
                         slice_names.index("p044_z0097.png")
                         if "p044_z0097.png" in slice_names
                         else 0
                     )
                     selected_slice = st.selectbox(
-                        "Select Held-Out Test Slice",
+                        "Select Local Held-Out Slice",
                         slice_names,
                         index=default_idx,
                         key="live_sample_slice",
                     )
                     ct_image_path = str(TEST_IMAGES_DIR / selected_slice)
+
                 else:
-                    st.warning(f"No sample PNGs found in {TEST_IMAGES_DIR}")
+                    raw_path = st.text_input(
+                        "Local Path (.nii, .nii.gz, or .png)",
+                        placeholder=r"D:\path\to\scan.nii.gz",
+                        key="live_local_path",
+                    ).strip().strip('"')
+                    if raw_path:
+                        p = Path(raw_path)
+                        if not p.exists():
+                            st.error(f"File not found: {p}")
+                        elif not p.name.lower().endswith(ALLOWED_EXTENSIONS):
+                            st.error("Unsupported file format. Use .png, .jpg, .jpeg, .nii, or .nii.gz.")
+                        else:
+                            ct_image_path = str(p)
+                            st.caption(f"Attached scan: `{p.name}`")
 
+                if ct_image_path:
+                    lower_ct = ct_image_path.lower()
+                    if lower_ct.endswith((".nii", ".nii.gz")):
+                        nifti_orientation = st.selectbox(
+                            "NIfTI Axis Orientation",
+                            ["canonical", "transpose", "lits_raw", "none"],
+                            index=0,
+                            key="live_nifti_orient",
+                            help=(
+                                "canonical: standard hospital / LiTS NIfTIs; "
+                                "transpose: mislabelled-header exports (e.g., raw CHAOS); "
+                                "lits_raw: raw LiTS rotation; none: already upright."
+                            ),
+                        )
+                    elif lower_ct.endswith((".png", ".jpg", ".jpeg")) and input_mode != "Sample Validation Slice":
+                        st.warning(
+                            "2D PNG/JPG inputs should be axial abdominal CTs windowed to [-100, 200] HU. "
+                            "For external hospital scans, prefer raw .nii / .nii.gz volumes."
+                        )
             else:
-                raw_path = st.text_input(
-                    "Local path to .nii, .nii.gz, or .png",
-                    placeholder=r"D:\path\to\scan.nii.gz",
-                    key="live_local_path",
-                ).strip().strip('"')
-                if raw_path:
-                    p = Path(raw_path)
-                    if not p.exists():
-                        st.error(f"File not found: {p}")
-                    elif not p.name.lower().endswith(ALLOWED_EXTENSIONS):
-                        st.error("Unsupported file format. Use .png, .jpg, .jpeg, .nii, or .nii.gz.")
-                    else:
-                        ct_image_path = str(p)
-                        st.caption(f"Ready: `{p.name}`")
-
-            if ct_image_path:
-                lower_ct = ct_image_path.lower()
-                if lower_ct.endswith((".nii", ".nii.gz")):
-                    nifti_orientation = st.selectbox(
-                        "NIfTI Axis Orientation",
-                        ["canonical", "transpose", "lits_raw", "none"],
-                        index=0,
-                        key="live_nifti_orient",
-                        help=(
-                            "canonical: standard hospital / LiTS NIfTIs; "
-                            "transpose: mislabelled-header exports (e.g., raw CHAOS); "
-                            "lits_raw: raw LiTS rotation; none: already upright."
-                        ),
-                    )
-                elif lower_ct.endswith((".png", ".jpg", ".jpeg")) and input_mode != "Sample Test Slice":
-                    st.warning(
-                        "2D PNG/JPG inputs must be axial abdominal CTs already windowed to [-100, 200] HU. "
-                        "For external hospital scans, upload raw .nii / .nii.gz volumes."
-                    )
+                st.markdown(
+                    '<div class="empty-state">CT imaging disabled. Attach a patient blood panel on the right to run lab-only risk stratification.</div>',
+                    unsafe_allow_html=True,
+                )
 
     patient_labs: dict[str, float] | None = None
     patient_ref = ""
 
     with col_right:
-        st.subheader("2. Patient Blood Report (Tool 2 \u2014 Optional)")
-        attach_labs = st.checkbox(
-            "Attach Patient Blood Report",
-            value=False,
-            key="live_attach_labs",
-            help="Leave unchecked when only a CT scan is available.",
-        )
-
-        if not attach_labs:
-            st.info(
-                "Blood panel omitted. Triage will run strictly on CT imaging + clinical guidelines "
-                "(no synthetic or unrelated cohort labs attached)."
+        with st.container(border=True):
+            attach_labs = st.checkbox(
+                "Attach Patient Blood Report",
+                value=False,
+                key="live_attach_labs",
+                help="Leave unchecked when only CT imaging is available.",
             )
-        else:
-            patient_ref = st.text_input(
-                "Patient Reference / MRN (Optional)",
-                placeholder="e.g., MRN-2041",
-                key="live_patient_ref",
-            ).strip()
+            render_section_header("Pathology Report", "Patient Blood Panel (Optional)", attach_labs)
 
-            lab_entry_mode = st.radio(
-                "Blood Report Input Method",
-                ["Manual Lab Entry", "Upload Lab Report (.json / .csv)"],
-                horizontal=True,
-                key="live_lab_method",
-            )
+            if not attach_labs:
+                st.markdown(
+                    """
+                    <div class="empty-state">
+                        <strong>Blood panel omitted.</strong><br/>
+                        Assessment will run strictly on CT imaging and clinical guidelines,
+                        with no synthetic or unrelated cohort lab values attached.
+                    </div>
+                    """,
+                    unsafe_allow_html=True,
+                )
+            else:
+                patient_ref = st.text_input(
+                    "Patient Reference / MRN (Optional)",
+                    placeholder="e.g., MRN-2041",
+                    key="live_patient_ref",
+                ).strip()
 
-            if lab_entry_mode == "Manual Lab Entry":
-                row = dict(REFERENCE_HEALTHY_LABS)
-                c1, c2 = st.columns(2)
-                for idx, (col, label, lo, hi, step) in enumerate(PRIMARY_LAB_FIELDS):
-                    with (c1 if idx % 2 == 0 else c2):
-                        row[col] = st.number_input(
-                            label,
-                            min_value=float(lo),
-                            max_value=float(hi),
-                            value=float(row[col]),
-                            step=float(step),
-                            key=f"live_lab_{col}",
-                        )
+                lab_entry_mode = st.radio(
+                    "Blood Report Source",
+                    ["Manual Lab Entry", "Upload Lab File (.json / .csv)"],
+                    horizontal=True,
+                    key="live_lab_method",
+                )
 
-                with st.expander("Physical Exam Signs & Secondary Labs", expanded=False):
-                    s1, s2 = st.columns(2)
-                    with s1:
-                        row["Hepatomegaly"] = 1.0 if st.checkbox("Hepatomegaly", value=False, key="live_hep") else 0.0
-                        row["Ascites"] = 1.0 if st.checkbox("Ascites", value=False, key="live_asc") else 0.0
-                    with s2:
-                        row["Spiders"] = 1.0 if st.checkbox("Spider Angioma", value=False, key="live_spi") else 0.0
-                        row["Edema"] = 1.0 if st.checkbox("Edema", value=False, key="live_ede") else 0.0
-
-                    sex_choice = st.selectbox("Sex", ["Female", "Male"], index=0, key="live_sex")
-                    row["Sex"] = 1.0 if sex_choice == "Male" else 0.0
-
-                    ec1, ec2 = st.columns(2)
-                    for idx, (col, label, lo, hi, step) in enumerate(SECONDARY_LAB_FIELDS):
-                        with (ec1 if idx % 2 == 0 else ec2):
+                if lab_entry_mode == "Manual Lab Entry":
+                    row = dict(REFERENCE_HEALTHY_LABS)
+                    c1, c2 = st.columns(2)
+                    for idx, (col, label, lo, hi, step) in enumerate(PRIMARY_LAB_FIELDS):
+                        with (c1 if idx % 2 == 0 else c2):
                             row[col] = st.number_input(
                                 label,
                                 min_value=float(lo),
@@ -486,36 +786,60 @@ def render_live_triage_tab(sample_slices: list[Path]):
                                 key=f"live_lab_{col}",
                             )
 
-                patient_labs = build_lab_record(row)
+                    with st.expander("Physical Exam Findings & Secondary Markers", expanded=False):
+                        s1, s2 = st.columns(2)
+                        with s1:
+                            row["Hepatomegaly"] = 1.0 if st.checkbox("Hepatomegaly", value=False, key="live_hep") else 0.0
+                            row["Ascites"] = 1.0 if st.checkbox("Ascites", value=False, key="live_asc") else 0.0
+                        with s2:
+                            row["Spiders"] = 1.0 if st.checkbox("Spider Angioma", value=False, key="live_spi") else 0.0
+                            row["Edema"] = 1.0 if st.checkbox("Edema", value=False, key="live_ede") else 0.0
 
-            else:
-                lab_file = st.file_uploader(
-                    "Upload 1-patient blood report (.json or .csv)",
-                    type=["json", "csv"],
-                    key="live_lab_file",
-                )
-                sample_json = json.dumps(REFERENCE_HEALTHY_LABS, indent=2)
-                st.download_button(
-                    "Download Sample Lab Template (.json)",
-                    data=sample_json,
-                    file_name="sample_patient_labs.json",
-                    mime="application/json",
-                    key="live_sample_json_dl",
-                )
-                if lab_file is not None:
-                    parsed, err = parse_uploaded_lab_file(lab_file)
-                    if err:
-                        st.error(err)
-                    else:
-                        patient_labs = parsed
-                        st.success(f"Loaded blood panel from `{lab_file.name}`")
-                        preview = {
-                            k: round(patient_labs[k], 3)
-                            for k in ("Bilirubin", "Albumin", "Platelets", "SGOT", "Prothrombin", "albi_score", "apri_score")
-                        }
-                        st.json(preview)
+                        sex_choice = st.selectbox("Sex", ["Female", "Male"], index=0, key="live_sex")
+                        row["Sex"] = 1.0 if sex_choice == "Male" else 0.0
 
-    run_live = st.button("Run Live Triage", type="primary", width="stretch", key="run_live_btn")
+                        ec1, ec2 = st.columns(2)
+                        for idx, (col, label, lo, hi, step) in enumerate(SECONDARY_LAB_FIELDS):
+                            with (ec1 if idx % 2 == 0 else ec2):
+                                row[col] = st.number_input(
+                                    label,
+                                    min_value=float(lo),
+                                    max_value=float(hi),
+                                    value=float(row[col]),
+                                    step=float(step),
+                                    key=f"live_lab_{col}",
+                                )
+
+                    patient_labs = build_lab_record(row)
+
+                else:
+                    lab_file = st.file_uploader(
+                        "Upload 1-patient blood report (.json or .csv)",
+                        type=["json", "csv"],
+                        key="live_lab_file",
+                    )
+                    sample_json = json.dumps(REFERENCE_HEALTHY_LABS, indent=2)
+                    st.download_button(
+                        "Download Sample Lab Schema (.json)",
+                        data=sample_json,
+                        file_name="sample_patient_labs.json",
+                        mime="application/json",
+                        key="live_sample_json_dl",
+                    )
+                    if lab_file is not None:
+                        parsed, err = parse_uploaded_lab_file(lab_file)
+                        if err:
+                            st.error(err)
+                        else:
+                            patient_labs = parsed
+                            st.success(f"Parsed blood panel from `{lab_file.name}`")
+                            preview = {
+                                k: round(patient_labs[k], 3)
+                                for k in ("Bilirubin", "Albumin", "Platelets", "SGOT", "Prothrombin", "albi_score", "apri_score")
+                            }
+                            st.json(preview)
+
+    run_live = st.button("Run Clinical Triage", type="primary", width="stretch", key="run_live_btn")
 
     if run_live:
         if not ct_image_path and not patient_labs:
@@ -524,9 +848,9 @@ def render_live_triage_tab(sample_slices: list[Path]):
             ct_label = Path(ct_image_path).name if ct_image_path else None
             effective_id = patient_ref or (ct_label if ct_label else "Manual-Lab-Patient")
             spinner_msg = (
-                "Running 3D NIfTI slice-by-slice inference & LangGraph pipeline..."
+                "Running 3D NIfTI slice-by-slice segmentation and guideline retrieval..."
                 if ct_image_path and ct_image_path.lower().endswith((".nii", ".nii.gz"))
-                else "Running LangGraph triage pipeline..."
+                else "Running clinical triage assessment..."
             )
             with st.spinner(spinner_msg):
                 graph = load_graph()
@@ -539,15 +863,17 @@ def render_live_triage_tab(sample_slices: list[Path]):
                     }
                 )
 
+            safe_ct = html.escape(ct_label) if ct_label else ""
+            safe_id = html.escape(effective_id)
             if ct_label and not patient_labs:
-                context_line = f"CT SCAN: <b>{ct_label}</b> | MODE: <b>CT Imaging Only (Tool 1 + RAG)</b>"
-                banner_title = "CT Imaging Triage Priority"
+                context_line = f"CT SCAN: <b>{safe_ct}</b> ?\u00b7? WORKFLOW: <b>CT Segmentation + Clinical Guidelines</b>"
+                banner_title = "CT Imaging Triage Assessment"
             elif patient_labs and not ct_label:
-                context_line = f"PATIENT: <b>{effective_id}</b> | MODE: <b>Clinical Labs Only (Tool 2 + RAG)</b>"
-                banner_title = "Clinical Lab Triage Priority"
+                context_line = f"PATIENT: <b>{safe_id}</b> ?\u00b7? WORKFLOW: <b>Cirrhosis Risk + Clinical Guidelines</b>"
+                banner_title = "Clinical Lab Triage Assessment"
             else:
-                context_line = f"PATIENT: <b>{effective_id}</b> | CT SCAN: <b>{ct_label}</b> | MODE: <b>Multimodal Fusion</b>"
-                banner_title = "Overall Multimodal Triage Priority"
+                context_line = f"PATIENT: <b>{safe_id}</b> ?\u00b7? CT SCAN: <b>{safe_ct}</b> ?\u00b7? WORKFLOW: <b>Multimodal Fusion</b>"
+                banner_title = "Multimodal Triage Assessment"
 
             st.session_state["live_triage_output"] = {
                 "result": result,
@@ -558,7 +884,7 @@ def render_live_triage_tab(sample_slices: list[Path]):
 
     saved = st.session_state.get("live_triage_output")
     if saved:
-        st.divider()
+        st.markdown("")
         render_triage_results(
             result=saved["result"],
             context_line=saved["context_line"],
@@ -568,12 +894,16 @@ def render_live_triage_tab(sample_slices: list[Path]):
         )
 
 
-def render_case_studies_tab():
-    st.info(
-        "**Paired Multimodal Simulation Showcase:** Public CT segmentation datasets (LiTS, CHAOS) "
-        "and cirrhosis blood-panel cohorts do not share patient IDs. The clinical vignettes below pair "
-        "real held-out CT slices with curated blood-panel profiles to demonstrate live 3-tool execution "
-        "(2.5D U-Net + Platt-Calibrated CatBoost/TreeSHAP + ChromaDB RAG) and conservative max-tier fusion."
+def render_validation_sandbox_tab():
+    st.markdown(
+        """
+        <div class="notice-bar">
+            <strong>Pre-Deployment Validation Sandbox (<code>SHOW_SANDBOX=1</code>):</strong>
+            Isolated environment pairing local held-out CT slices with curated blood profiles to
+            verify conservative max-tier escalation across concordant and discordant scenarios.
+        </div>
+        """,
+        unsafe_allow_html=True,
     )
 
     demo_slices = find_demo_slices()
@@ -581,64 +911,71 @@ def render_case_studies_tab():
     healthy_slice = demo_slices.get("healthy")
 
     if not tumor_slice or not healthy_slice:
-        st.warning(f"No held-out test slices found in `{TEST_IMAGES_DIR}` to run demo vignettes.")
+        st.warning(f"No held-out test slices found in `{TEST_IMAGES_DIR}` to run sandbox scenarios.")
         return
 
     vignettes = {
-        "Case 1: Silent Focal Lesion + Normal Labs (CT: HIGH | Labs: LOW -> HIGH)": {
-            "id": "SIM-CASE-01",
+        "Scenario 01 \u2014 Silent Focal Lesion + Normal Labs (CT: HIGH | Labs: LOW -> HIGH)": {
+            "id": "SANDBOX-01",
             "ct_path": str(tumor_slice),
             "labs": build_lab_record(REFERENCE_HEALTHY_LABS),
             "description": (
-                "Simulates a focal hepatic mass with normal liver function tests. "
-                "Demonstrates why conservative max-tier fusion prevents normal labs from downgrading a suspicious CT lesion."
+                "Focal hepatic lesion with normal liver function tests. Verifies that normal blood "
+                "work never downgrades a suspicious CT finding."
             ),
         },
-        "Case 2: Clean CT + Advanced Cirrhosis (CT: LOW | Labs: HIGH -> HIGH)": {
-            "id": "SIM-CASE-02",
+        "Scenario 02 \u2014 Clear CT + Advanced Cirrhosis (CT: LOW | Labs: HIGH -> HIGH)": {
+            "id": "SANDBOX-02",
             "ct_path": str(healthy_slice),
             "labs": build_lab_record(HIGH_RISK_CIRRHOSIS_LABS),
             "description": (
-                "Simulates advanced Stage 3-4 cirrhosis without a visible focal tumor yet. "
-                "Demonstrates why a clear CT never suppresses high-priority precancerous cirrhosis surveillance."
+                "Advanced Stage 3\u20134 cirrhosis without a visible focal mass yet. Verifies that a "
+                "clear CT never suppresses high-priority cirrhosis surveillance."
             ),
         },
-        "Case 3: Concordant High-Risk (CT: HIGH | Labs: HIGH -> HIGH)": {
-            "id": "SIM-CASE-03",
+        "Scenario 03 \u2014 Concordant High-Risk (CT: HIGH | Labs: HIGH -> HIGH)": {
+            "id": "SANDBOX-03",
             "ct_path": str(tumor_slice),
             "labs": build_lab_record(HIGH_RISK_CIRRHOSIS_LABS),
             "description": (
-                "Simulates a focal hepatic lesion on a background of decompensated cirrhosis, "
-                "triggering urgent multidisciplinary tumor-board escalation."
+                "Focal hepatic lesion on a background of decompensated cirrhosis, triggering "
+                "urgent multidisciplinary tumor-board escalation."
             ),
         },
-        "Case 4: Concordant Low-Risk Baseline (CT: LOW | Labs: LOW -> LOW)": {
-            "id": "SIM-CASE-04",
+        "Scenario 04 \u2014 Concordant Low-Risk Baseline (CT: LOW | Labs: LOW -> LOW)": {
+            "id": "SANDBOX-04",
             "ct_path": str(healthy_slice),
             "labs": build_lab_record(REFERENCE_HEALTHY_LABS),
             "description": (
-                "Simulates a clean liver CT paired with healthy liver function labs, "
-                "confirming specificity with zero false escalation."
+                "Clean liver CT paired with healthy liver function labs, confirming specificity "
+                "with zero false escalation."
             ),
         },
     }
 
-    selected_name = st.selectbox(
-        "Select Clinical Vignette",
-        list(vignettes.keys()),
-        index=0,
-        key="demo_vignette_select",
-    )
-    case = vignettes[selected_name]
-    st.caption(
-        f"{case['description']}  \n"
-        f"**Paired Inputs:** CT Slice `{Path(case['ct_path']).name}` + "
-        f"Bilirubin `{case['labs']['Bilirubin']}`, Albumin `{case['labs']['Albumin']}`, "
-        f"Platelets `{case['labs']['Platelets']}`, SGOT `{case['labs']['SGOT']}`"
-    )
+    with st.container(border=True):
+        render_section_header("Validation Sandbox", "Paired Escalation Scenarios", True)
+        selected_name = st.selectbox(
+            "Validation Scenario",
+            list(vignettes.keys()),
+            index=0,
+            key="demo_vignette_select",
+            label_visibility="collapsed",
+        )
+        case = vignettes[selected_name]
+        st.caption(case["description"])
 
-    if st.button("Run Selected Case Study", type="primary", width="stretch", key="run_demo_btn"):
-        with st.spinner("Running live 3-tool LangGraph pipeline on selected vignette..."):
+        c1, c2, c3, c4, c5 = st.columns(5)
+        c1.metric("CT Slice", Path(case["ct_path"]).name)
+        c2.metric("Bilirubin", f"{case['labs']['Bilirubin']:.1f}")
+        c3.metric("Albumin", f"{case['labs']['Albumin']:.2f}")
+        c4.metric("Platelets", f"{case['labs']['Platelets']:.0f}")
+        c5.metric("SGOT", f"{case['labs']['SGOT']:.0f}")
+
+        run_demo = st.button("Run Validation Scenario", type="primary", width="stretch", key="run_demo_btn")
+
+    if run_demo:
+        with st.spinner("Running multimodal validation scenario..."):
             graph = load_graph()
             result = graph.invoke(
                 {
@@ -651,16 +988,17 @@ def render_case_studies_tab():
         st.session_state["demo_triage_output"] = {
             "result": result,
             "context_line": (
-                f"VIGNETTE: <b>{case['id']}</b> | CT SLICE: <b>{Path(case['ct_path']).name}</b> | "
-                f"<i>Simulated Multimodal Pair</i>"
+                f"SCENARIO: <b>{html.escape(case['id'])}</b> ?\u00b7? "
+                f"CT SLICE: <b>{html.escape(Path(case['ct_path']).name)}</b> ?\u00b7? "
+                f"<i>Validation Sandbox Pair</i>"
             ),
-            "banner_title": "Overall Multimodal Triage Priority",
+            "banner_title": "Multimodal Triage Assessment",
             "download_stem": case["id"],
         }
 
     saved_demo = st.session_state.get("demo_triage_output")
     if saved_demo:
-        st.divider()
+        st.markdown("")
         render_triage_results(
             result=saved_demo["result"],
             context_line=saved_demo["context_line"],
@@ -670,44 +1008,110 @@ def render_case_studies_tab():
         )
 
 
-def main():
-    st.set_page_config(
-        page_title="Liver Pre-Cancer Multimodal Triage Agent",
-        layout="wide",
-    )
-    st.title("Liver Pre-Cancer Multidisciplinary Triage Agent")
-    st.caption(
-        "LangGraph Orchestrator | Tool 1: 2.5D U-Net (ResNet34) | "
-        "Tool 2: Platt-Calibrated CatBoost + TreeSHAP | Tool 3: ChromaDB Guideline RAG"
-    )
-
+def render_sidebar():
     with st.sidebar:
-        st.header("System Architecture")
         st.markdown(
             """
-            - **Tool 1 (Vision):** 2.5D ResNet34 U-Net supporting 2D windowed CT slices & 3D NIfTI volumes (`.nii`/`.nii.gz`)
-            - **Tool 2 (Clinical):** Platt-calibrated CatBoost + TreeSHAP with live ALBI/APRI biomarkers
-            - **Tool 3 (Guidelines):** ChromaDB vector RAG over AASLD / LI-RADS / EASL guidance
-            - **Fusion Policy:** Conservative `max(Imaging_Tier, Clinical_Tier)` via LangGraph
-            """
+            <div style="margin-bottom:14px;">
+                <div class="clinical-kicker">Clinical Reference</div>
+                <div style="font-size:17px;font-weight:700;color:#0F172A;">Triage Escalation Protocol</div>
+            </div>
+            """,
+            unsafe_allow_html=True,
         )
+
+        tiers = [
+            ("#DC2626", "HIGH PRIORITY", "Suspicious focal hepatic lesion or elevated Stage 3\u20134 cirrhosis risk. Urgent hepatology/radiology review."),
+            ("#D97706", "MODERATE PRIORITY", "Borderline imaging confidence or intermediate fibrosis risk. Short-interval diagnostic follow-up."),
+            ("#16A34A", "LOW PRIORITY", "No focal lesion detected and baseline liver function within low-risk range. Routine surveillance."),
+            ("#64748B", "INDETERMINATE", "Insufficient hepatic parenchyma or incomplete clinical inputs. Verify slice level or labs."),
+        ]
+        for color, label, desc in tiers:
+            st.markdown(
+                f"""
+                <div class="legend-item">
+                    <div class="legend-dot" style="background:{color};"></div>
+                    <div>
+                        <div class="legend-title">{html.escape(label)}</div>
+                        <div class="legend-desc">{html.escape(desc)}</div>
+                    </div>
+                </div>
+                """,
+                unsafe_allow_html=True,
+            )
+
         st.divider()
-        st.subheader("Clinical Data Policy")
-        st.caption(
-            "In **Live Triage**, uploading a CT scan never attaches synthetic or unrelated cohort "
-            "blood labs. In hospital deployments, both modalities bind automatically via a single "
-            "Patient MRN across PACS and EHR/FHIR."
+        st.markdown("**Adult Liver Panel Reference**")
+        st.markdown(
+            """
+            <table class="ref-table">
+                <tr><td>Total Bilirubin</td><td>0.1 \u2013 1.2 mg/dL</td></tr>
+                <tr><td>Serum Albumin</td><td>3.5 \u2013 5.0 g/dL</td></tr>
+                <tr><td>Platelets</td><td>150 \u2013 400 x10\u00b3/uL</td></tr>
+                <tr><td>SGOT / AST</td><td>10 \u2013 40 U/L</td></tr>
+                <tr><td>Prothrombin Time</td><td>9.5 \u2013 13.5 s</td></tr>
+                <tr><td>ALBI Grade 1</td><td>? -2.60</td></tr>
+                <tr><td>APRI Low Risk</td><td>< 0.50</td></tr>
+            </table>
+            """,
+            unsafe_allow_html=True,
         )
+
+        st.divider()
+        st.markdown("**Session Controls**")
+        has_active = bool(
+            st.session_state.get("live_triage_output")
+            or st.session_state.get("demo_triage_output")
+        )
+        if st.button("Clear Active Results", width="stretch", disabled=not has_active):
+            st.session_state.pop("live_triage_output", None)
+            st.session_state.pop("demo_triage_output", None)
+            st.rerun()
+
+        st.caption(
+            "Conservative escalation policy: when both imaging and blood panels are provided, "
+            "the higher clinical risk tier governs triage priority."
+        )
+
+
+def main():
+    st.set_page_config(
+        page_title="Liver Pre-Cancer Clinical Triage",
+        layout="wide",
+        initial_sidebar_state="expanded",
+    )
+    inject_clinical_css()
+    render_sidebar()
+
+    chip_cls = "status-chip status-chip-sandbox" if SANDBOX_ENABLED else "status-chip"
+    chip_txt = "Sandbox Enabled" if SANDBOX_ENABLED else "Clinical Workspace"
+
+    st.markdown(
+        f"""
+        <div class="clinical-header">
+            <div>
+                <div class="clinical-kicker">Clinical Decision Support</div>
+                <div class="clinical-title">Liver Pre-Cancer Multidisciplinary Triage</div>
+                <div class="clinical-subtitle">
+                    CT Liver & Lesion Segmentation ?\u00b7? Cirrhosis Risk Stratification ?\u00b7? Clinical Practice Guidelines
+                </div>
+            </div>
+            <span class="{chip_cls}">{chip_txt}</span>
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
 
     sample_slices = sorted(TEST_IMAGES_DIR.glob("*.png")) if TEST_IMAGES_DIR.exists() else []
 
-    tab_live, tab_demo = st.tabs(
-        ["Live Triage (CT & Optional Blood Report)", "Multimodal Case Studies (Demo)"]
-    )
-    with tab_live:
+    if SANDBOX_ENABLED:
+        tab_live, tab_sandbox = st.tabs(["Clinical Triage", "Validation Sandbox"])
+        with tab_live:
+            render_live_triage_tab(sample_slices)
+        with tab_sandbox:
+            render_validation_sandbox_tab()
+    else:
         render_live_triage_tab(sample_slices)
-    with tab_demo:
-        render_case_studies_tab()
 
 
 if __name__ == "__main__":
