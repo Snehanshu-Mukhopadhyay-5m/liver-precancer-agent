@@ -1,6 +1,6 @@
 # Liver Pre-Cancer Multimodal Triage Agent
 
-[![Live Clinical Demo](https://static.streamlit.io/badges/streamlit_badge_black_white.svg)](https://liver-precancer-agent.streamlit.app/)
+[![Live Clinical Demo](https://static.streamlit.io/badges/streamlit_badge_black_white.svg)](https://liver-precancer-agent.streamlit.app/) [![Clinical Triage CI](https://github.com/Snehanshu-Mukhopadhyay-5m/liver-precancer-agent/actions/workflows/ci.yml/badge.svg)](https://github.com/Snehanshu-Mukhopadhyay-5m/liver-precancer-agent/actions/workflows/ci.yml)
 
 **Live Application:** [liver-precancer-agent.streamlit.app](https://liver-precancer-agent.streamlit.app/)
 
