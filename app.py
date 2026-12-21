@@ -19,6 +19,7 @@ if str(PROJECT_ROOT / "src" / "agent") not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT / "src" / "agent"))
 
 from src.agent.graph import build_agent_graph
+from src.agent.pdf_report import build_triage_pdf_bytes
 
 TEST_IMAGES_DIR = PROJECT_ROOT / "data" / "processed" / "test" / "images"
 TEST_MASKS_DIR = PROJECT_ROOT / "data" / "processed" / "test" / "masks"
@@ -605,21 +606,32 @@ def render_triage_results(
 
     report_md = result.get("final_report", "")
     with st.container(border=True):
-        r_left, r_right = st.columns([3, 1], vertical_alignment="center")
+        r_left, r_right = st.columns([3, 1.2], vertical_alignment="center")
         with r_left:
             st.markdown("**Structured Triage Summary Report**")
-            st.caption("Clinical synthesis combining active imaging, pathology, and guideline references.")
+            st.caption("Formatted PDF containing findings, embedded plots, guideline references, and clinical disclaimer.")
         with r_right:
             safe_stem = "".join(ch if ch.isalnum() or ch in ("-", "_") else "_" for ch in str(download_stem))
-            st.download_button(
-                label="Export Report (.md)",
-                data=report_md,
-                file_name=f"{safe_stem}_triage.md",
-                mime="text/markdown",
-                key=f"dl_report_{tab_key}",
-                width="stretch",
-            )
-        with st.expander("View Full Markdown Report", expanded=False):
+            try:
+                pdf_bytes = build_triage_pdf_bytes(
+                    result=result,
+                    patient_ref=str(download_stem),
+                    context_text=context_line,
+                    banner_title=banner_title,
+                    project_root=PROJECT_ROOT,
+                )
+                st.download_button(
+                    label="Export Clinical Report (.pdf)",
+                    data=pdf_bytes,
+                    file_name=f"{safe_stem}_triage_report.pdf",
+                    mime="application/pdf",
+                    type="primary",
+                    key=f"dl_report_pdf_{tab_key}",
+                    width="stretch",
+                )
+            except Exception as exc:
+                st.error(f"PDF export unavailable: {exc}")
+        with st.expander("Preview Structured Text Summary", expanded=False):
             st.markdown(report_md)
 
     st.caption(
